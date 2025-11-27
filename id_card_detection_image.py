@@ -41,11 +41,12 @@ def parse_labelmap(labelmap_path):
         classes = {1: {'id': 1, 'name': 'object'}}
     return classes
 
-def draw_boxes(image, boxes, classes, scores, category_index, min_score, line_thickness=3):
+def draw_boxes(image, boxes, classes, scores, category_index, min_score, line_thickness=3, expand_pixels=0):
     h, w = image.shape[:2]
     best_idx = None
     if scores is not None and len(scores) > 0:
         best_idx = int(np.argmax(scores))
+    pad = max(0, int(expand_pixels or 0))
     for i in range(len(boxes)):
         score = float(scores[i]) if scores is not None else 1.0
         if score < min_score:
@@ -53,6 +54,11 @@ def draw_boxes(image, boxes, classes, scores, category_index, min_score, line_th
         ymin, xmin, ymax, xmax = boxes[i]
         x1, y1 = int(xmin * w), int(ymin * h)
         x2, y2 = int(xmax * w), int(ymax * h)
+        if pad:
+            x1 = max(0, x1 - pad)
+            y1 = max(0, y1 - pad)
+            x2 = min(w, x2 + pad)
+            y2 = min(h, y2 + pad)
         cls_id = int(classes[i]) if classes is not None else 1
         cls_name = category_index.get(cls_id, {'name': 'object'})['name']
         color = (0, 255, 0) if (best_idx is not None and i == best_idx) else (255, 0, 0)
@@ -64,11 +70,21 @@ def draw_boxes(image, boxes, classes, scores, category_index, min_score, line_th
     # Return top-scoring box coordinates for cropping
     if best_idx is not None and (scores[best_idx] >= min_score):
         ymin, xmin, ymax, xmax = boxes[best_idx]
-        return [ymin, xmin, ymax, xmax]
+        x1, y1 = int(xmin * w), int(ymin * h)
+        x2, y2 = int(xmax * w), int(ymax * h)
+        if pad:
+            x1 = max(0, x1 - pad)
+            y1 = max(0, y1 - pad)
+            x2 = min(w, x2 + pad)
+            y2 = min(h, y2 + pad)
+        return [y1 / h, x1 / w, y2 / h, x2 / w]
     return [0.0, 0.0, 1.0, 1.0]
 
 # Name of the directory containing the object detection module we're using
 MODEL_NAME = 'model'
+
+# Global default for optional ROI padding (pixels)
+DEFAULT_BBOX_EXPAND = 25
 
 # CLI args (modern)
 parser = argparse.ArgumentParser(description='ID Card Detection (TF2 SavedModel or YOLO + optional OCR)')
@@ -76,6 +92,7 @@ parser.add_argument('--image', type=str, default=None, help='Absolute or relativ
 parser.add_argument('--min_score', type=float, default=0.60, help='Minimum score threshold (0-1)')
 parser.add_argument('--ocr', action='store_true', help='Run OCR on cropped ROI')
 parser.add_argument('--yolo_model', type=str, default=None, help='YOLO model path/name (e.g., yolov8n.pt)')
+parser.add_argument('--bbox_expand', type=int, default=DEFAULT_BBOX_EXPAND, help='Extra pixels to grow each side of the best bounding box before drawing/cropping')
 args = parser.parse_args()
 
 # Grab path to current working directory
@@ -154,6 +171,20 @@ else:
         classes = np.zeros((0,), dtype=np.int32)
 
 min_thresh = args.min_score
+if scores is not None and len(scores) > 0:
+    valid_mask = scores >= min_thresh
+    num_detections = int(np.sum(valid_mask))
+else:
+    num_detections = 0
+
+if num_detections == 1: 
+    print(f"Detected ID Card =: {num_detections}   ==>>> PASS")
+
+elif num_detections == 0:
+    print("No ID card detected,   ==>>> FAIL .... PLEASE TRY AGAIN ......")
+
+else:
+    print(f"Multiple ID cards detected =: {num_detections}    ==>>> FAIL .... PLEASE TRY AGAIN ......")
 array_coord = draw_boxes(
     image,
     boxes,
@@ -162,6 +193,7 @@ array_coord = draw_boxes(
     CATEGORY_INDEX,
     min_score=min_thresh,
     line_thickness=3,
+    expand_pixels = DEFAULT_BBOX_EXPAND,
 )
 
 ymin, xmin, ymax, xmax = array_coord

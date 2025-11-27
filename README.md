@@ -29,9 +29,10 @@ This project has been refreshed after 7+ years. It now uses TensorFlow 2 (SavedM
 - Removed TensorFlow 1 graph code and TF Object Detection API dependency. No more `object_detection.*` imports.
 - Loads TF2 SavedModel from `model/saved_model/`; automatically resolves and calls the `serving_default` signature.
 - `id_card_detection_image.py` CLI flags:
-  - `--image`: Image path (absolute/relative)
-  - `--min_score`: Score threshold (0–1, default 0.60)
-  - `--ocr`: Run OCR (EasyOCR) on the cropped ROI
+- `--image`: Image path (absolute/relative)
+- `--min_score`: Score threshold (0–1, default 0.60)
+- `--ocr`: Run OCR (EasyOCR) on the cropped ROI
+- `--bbox_expand`: Extra pixels added to every side of the best detection before drawing/cropping
 - Lightweight label map parser added; reads ID→name mapping from `data/labelmap.pbtxt`.
 - Visualization via OpenCV; top-scoring box in green, others red. Cropped ROI is saved as `output_cropped.png`.
 
@@ -83,7 +84,7 @@ pip3 install -r requirements-modern.txt
 
 ### 3) Run
 ```bash
-python3 id_card_detection_image.py --image /absolute/or/relative/path.jpg --ocr --min_score 0.6
+python3 id_card_detection_image.py --image cccd_1.jpg --ocr --min_score 0.6
 ```
 
 - Windows example path: `C:\\path\\to\\image.jpg`
@@ -116,6 +117,7 @@ Image script (`id_card_detection_image.py`):
 - `--image` (string): Absolute or relative path to the image file. If omitted, defaults to `test_images/image1.png`.
 - `--min_score` (float, default 0.60): Minimum confidence score threshold in [0,1] to visualize and crop detections. Lower it (e.g., 0.3–0.5) to see more candidates.
 - `--ocr` (flag): If provided, runs EasyOCR on the cropped ROI and prints extracted text lines to the terminal.
+- `--bbox_expand` (int, default 0): Expands each side of the best bounding box by the given pixel count before drawing and saving the crop. Useful when the detector is slightly tight.
 - `--yolo_model` (string, optional): If provided, switches detector backend to YOLO. Accepts a local `.pt` path or a model name like `yolov8n.pt`. If omitted, TF2 SavedModel in `model/saved_model/` is used.
 
 Camera script (`id_card_detection_camera.py`):
@@ -177,4 +179,3 @@ python3 id_card_detection_image.py --image ./test_images/image1.png --min_score 
 
 
 ![result](./static/result.png "result")  
-
